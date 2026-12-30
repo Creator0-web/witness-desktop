@@ -1,4 +1,4 @@
-"""WITNESS PySide6 desktop shell — v7.59.2 Quick Tasks + Protection Toggle.
+"""WITNESS PySide6 desktop shell — v7.60.0 Witness Travel.
 
 This is a deliberate parallel frontend during the migration away from Tkinter.
 It reads/writes the exact same canonical SQLite/game_engine backend established in v7.43.
@@ -89,6 +89,17 @@ def main():
     win = WitnessMainWindow(start_protection=not smoke_test)
     app.aboutToQuit.connect(win.shutdown)
     if smoke_test:
+        # Verify the new page against the real packaged backend and Qt before
+        # the release pipeline can publish an installer.
+        win.show_page("travel", animate=False)
+        travel = win.pages["travel"]
+        if travel.store is None or travel.store_error:
+            raise RuntimeError("Travel profile could not be opened during smoke test.")
+        for mode in ("world", "explore", "trips", "agent"):
+            travel.switch(mode)
+            if travel.grab().isNull():
+                raise RuntimeError("Travel surface did not render: " + mode)
+        win.show_page("arena", animate=False)
         marker = os.environ.get("WITNESS_SMOKE_MARKER", "").strip()
         if marker:
             try:
