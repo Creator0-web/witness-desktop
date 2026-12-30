@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from . import onboarding, prefs, theme
 from .arena import ArenaPage
 from .character_page import CharacterPage
+from .travel_page import TravelPage
 from .pages import CalendarPage, InsightsPage, RecordsPage, SettingsPage
 from .protection_runtime import DriftNotice, ProtectionDialog, ProtectionRuntime
 from .sos_recorder import SOSRecorderDialog
@@ -82,6 +83,7 @@ class WitnessMainWindow(QMainWindow):
             "calendar": CalendarPage(),
             "records": RecordsPage(),
             "insights": InsightsPage(),
+            "travel": TravelPage(),
             "settings": SettingsPage(),
         }
         for p in self.pages.values():
@@ -107,12 +109,17 @@ class WitnessMainWindow(QMainWindow):
         for key, text in (
             ("arena", "ARENA"), ("character", "CHARACTER"),
             ("calendar", "HISTORY"), ("records", "RECORDS"),
-            ("insights", "INSIGHTS"), ("settings", "SETTINGS")):
+            ("insights", "INSIGHTS"), ("travel", "TRAVEL"), ("settings", "SETTINGS")):
             b = QPushButton(text); b.setObjectName("Nav"); b.setCheckable(True)
             b.clicked.connect(lambda _=False, k=key: self.show_page(k))
             group.addButton(b); self.nav[key] = b; nl.addWidget(b)
         nl.addStretch(1)
         outer.addWidget(nav)
+        self.pages["travel"].deadline_count_changed.connect(self._set_travel_deadline_badge)
+        self.travel_timer = QTimer(self)
+        self.travel_timer.timeout.connect(self._check_travel_deadlines)
+        self.travel_timer.start(60000)
+        QTimer.singleShot(1000, self._check_travel_deadlines)
         self.show_page("arena", animate=False)
 
         self.timer = QTimer(self)
@@ -161,6 +168,13 @@ class WitnessMainWindow(QMainWindow):
         if profile_state.get("factory_reset_applied"):
             QTimer.singleShot(1250, self._show_factory_reset_notice)
 
+
+    def _set_travel_deadline_badge(self, count):
+        self.nav["travel"].setText(f"TRAVEL · {count}" if count else "TRAVEL")
+        self.nav["travel"].setToolTip(f"{count} travel deadlines due within 7 days" if count else "Travel")
+
+    def _check_travel_deadlines(self):
+        self._set_travel_deadline_badge(self.pages["travel"].pending_deadline_count())
 
     def _on_sync_status(self, info):
         linked = bool((info or {}).get("linked"))

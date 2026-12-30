@@ -59,12 +59,14 @@ LEGACY_FILES = (
     "trail_history.json",
     "stats_model.json",
     "life_data.json",
+    "travel.json",
     "block_lock.txt",
 )
 LEGACY_DIRS = (
     "recaps",
     "sos_videos",
     "video_memories",
+    "travel_media",
     "day_breakdown_data",
     "insight_data",
     "journals",

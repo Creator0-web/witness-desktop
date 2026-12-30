@@ -2,6 +2,11 @@ name: Release Windows Desktop
 
 on:
   push:
+    # One explicit Travel rollout on main; normal releases still use version tags.
+    branches:
+      - main
+    paths:
+      - app_version.py
     tags:
       - "v*"
 
@@ -28,15 +33,31 @@ jobs:
           Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
           & .\packaging\clean_repository.ps1
 
-      - name: Embed update channel and validate tag
+      - name: Resolve and validate release tag
+        id: release_tag
         shell: pwsh
-        run: python packaging/prepare_release.py --repository "${{ github.repository }}" --tag "${{ github.ref_name }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v" + (python -B -c "from app_version import VERSION; print(VERSION)")
+          if ('${{ github.ref_type }}' -eq 'tag' -and $tag -ne '${{ github.ref_name }}') { throw "Tag does not match app version" }
+          # A branch-triggered rollout is intentionally limited to this version.
+          # It creates the tag only after the Windows build and tests succeed.
+          if ('${{ github.ref_type }}' -ne 'tag' -and $tag -ne 'v7.60.0') { throw "Use a version tag for subsequent releases" }
+          gh release view $tag --repo "${{ github.repository }}" 2>$null
+          if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists. Refusing to replace it." }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          python packaging/prepare_release.py --repository "${{ github.repository }}" --tag $tag
 
       - name: Install Python build dependencies
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r packaging/requirements-desktop.txt
+
+      - name: Test Travel planning and archive
+        shell: pwsh
+        run: python -m unittest discover -s tests -p test_travel.py -v
 
       - name: Build WITNESS with PyInstaller
         shell: pwsh
@@ -79,8 +100,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" `
+          gh release create "${{ steps.release_tag.outputs.tag }}" `
+            --target "${{ github.sha }}" `
             .\release\WITNESS-Setup.exe `
             .\release\WITNESS-Setup.exe.sha256 `
-            --title "WITNESS ${{ github.ref_name }}" `
+            --title "WITNESS ${{ steps.release_tag.outputs.tag }}" `
             --generate-notes
