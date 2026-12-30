@@ -17,6 +17,7 @@ import profile_runtime
 from travel_engine import TravelStore, TIERS, TASKS, catalog, money, destination
 from .travel_globe import TravelGlobe
 from .widgets import card
+from . import theme
 
 
 def clear_layout(layout):
@@ -44,6 +45,17 @@ def button(text, callback, primary=False):
     if primary: b.setObjectName("Primary")
     b.clicked.connect(lambda _=False: callback())
     return b
+
+
+def gate_button(b, allowed):
+    if not allowed:
+        b.setObjectName("")
+    b.setEnabled(allowed)
+
+
+def checkbox_style(w):
+    t=theme.current_tokens()
+    w.setStyleSheet(f"QCheckBox {{background:transparent;spacing:9px;}} QCheckBox::indicator {{width:15px;height:15px;border:1px solid {t['border_strong']};border-radius:3px;background:{t['input']};}} QCheckBox::indicator:checked {{background:{theme.GREEN};border-color:{theme.GREEN};}}")
 
 
 def box(parent_layout, strong=False):
@@ -266,7 +278,7 @@ class TravelPage(QScrollArea):
             h=QHBoxLayout(); c.addLayout(h)
             h.addWidget(button("PASS",lambda dest=d:self._act(lambda:self.store.dismiss(dest["id"],self.tier))))
             b=button("START PLANNING",lambda dest=d:self._plan_dialog(dest),True)
-            b.setEnabled(self.tier<=self.level); h.addWidget(b)
+            gate_button(b,self.tier<=self.level); h.addWidget(b)
             grid.addWidget(widget,i//2,i%2)
         if not options: self.content.addWidget(label("No suggestions left at this tier. Show passed to reconsider them.","Muted"))
 
@@ -350,7 +362,7 @@ class TravelPage(QScrollArea):
         if t["source"]: l.addWidget(label("Source: "+t["source"],"Muted"))
         if t["status"]=="planning":
             for s in t["tasks"]:
-                check=QCheckBox(f"{s['label']}  ·  {s['due']}"); check.setChecked(s["done"])
+                check=QCheckBox(f"{s['label']}  ·  {s['due']}"); checkbox_style(check); check.setChecked(s["done"])
                 if not s["done"] and date.fromisoformat(s["due"])<date.today(): check.setObjectName("Overdue")
                 check.toggled.connect(lambda done,key=s["key"]:self._act(lambda:self.store.set_task(tid,key,done)))
                 l.addWidget(check)
@@ -364,12 +376,13 @@ class TravelPage(QScrollArea):
         if t["status"]=="planning":
             row.addWidget(button("EDIT DEADLINES", lambda:self._reschedule(t)))
             b=button("CONFIRM BOOKINGS",lambda:self._act(lambda:self.store.confirm(tid,self.level)),True)
-            b.setEnabled(r["all_booked"] and r["fully_funded"] and t["tier"]<=self.level)
+            gate_button(b,r["all_booked"] and r["fully_funded"] and t["tier"]<=self.level)
+            b.setToolTip("Complete required bookings, have sufficient available cash, and meet the current level requirement.")
             row.addWidget(b)
         else:
             row.addWidget(button("EXPORT CALENDAR EVENT",lambda:self._export(t)))
             b=button("COMPLETE EXPERIENCE",lambda:self._complete(t),True)
-            b.setEnabled(date.fromisoformat(t["end"])<=date.today()); row.addWidget(b)
+            gate_button(b,date.fromisoformat(t["end"])<=date.today()); row.addWidget(b)
         row.addStretch()
 
     def _reschedule(self,t):
