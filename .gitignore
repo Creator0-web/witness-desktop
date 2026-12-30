@@ -27,6 +27,9 @@ vision_history.json
 trail_history.json
 stats_model.json
 life_data.json
+travel.json
+.travel-*.tmp
+travel_media/
 block_lock.txt
 recaps/
 sos_videos/
